@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 load_dotenv()
 # Configuration
 API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
-TIMEOUT_SECONDS = 30
+TIMEOUT_SECONDS = 45
 # Initialize MCP server
 mcp = FastMCP(
     "Canadian Legal Data",
@@ -32,8 +32,10 @@ async def make_api_request(
             return response.json()
         except httpx.HTTPStatusError as e:
             return {"error": f"HTTP {e.response.status_code}: {e.response.text}"}
+        except httpx.TimeoutException:
+            return {"error": "The request timed out. Please retry shortly."}
         except Exception as e:
-            return {"error": str(e)}
+            return {"error": str(e) or type(e).__name__}
 @mcp.tool()
 async def coverage(
     doc_type: Literal["cases", "laws"] = "cases"
