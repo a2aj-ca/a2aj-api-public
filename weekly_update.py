@@ -25,7 +25,7 @@ from dotenv import load_dotenv
 from elasticsearch import Elasticsearch, helpers
 from gridfs import GridFS
 from huggingface_hub import HfFileSystem
-from pymongo import ASCENDING, MongoClient
+from pymongo import ASCENDING, IndexModel, MongoClient
 from pymongo.collation import Collation
 
 load_dotenv()
@@ -177,15 +177,17 @@ def refresh_github_caches() -> bool:
 # ────────── Mongo: indexes ──────────────────────────────────────────────── #
 def create_mongo_indexes(db, collection_name: str):
     collection = db[collection_name]
-    collection.create_index([("citation_en", ASCENDING)], collation=CITATION_COLLATION)
-    collection.create_index([("citation_fr", ASCENDING)], collation=CITATION_COLLATION)
-    collection.create_index([("dataset", ASCENDING)])
-    collection.create_index([("document_date_en", ASCENDING)])
-    collection.create_index([("document_date_fr", ASCENDING)])
-    collection.create_index([
-        ("dataset", ASCENDING),
-        ("document_date_en", ASCENDING),
-        ("document_date_fr", ASCENDING),
+    collection.create_indexes([
+        IndexModel([("citation_en", ASCENDING)], collation=CITATION_COLLATION),
+        IndexModel([("citation_fr", ASCENDING)], collation=CITATION_COLLATION),
+        IndexModel([("dataset", ASCENDING)]),
+        IndexModel([("document_date_en", ASCENDING)]),
+        IndexModel([("document_date_fr", ASCENDING)]),
+        IndexModel([
+            ("dataset", ASCENDING),
+            ("document_date_en", ASCENDING),
+            ("document_date_fr", ASCENDING),
+        ]),
     ])
     logger.info("Created indexes on %s", collection_name)
 
