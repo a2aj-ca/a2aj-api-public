@@ -11,7 +11,12 @@ from fastapi.responses import JSONResponse
 from fastapi_mcp import FastApiMCP
 from pymongo import MongoClient
 from pymongo.collation import Collation
-from elasticsearch import BadRequestError, Elasticsearch
+from elasticsearch import (
+    BadRequestError,
+    ConnectionError as ESConnectionError,
+    ConnectionTimeout,
+    Elasticsearch,
+)
 from gridfs import GridFS
 import os
 import re
@@ -268,7 +273,7 @@ collection_laws  = db["canadian-laws"]
 fs = GridFS(db)
 # -------------------------- Elasticsearch ----------------------------------
 ES_URL = os.getenv("ELASTICSEARCH_URL", "http://localhost:9200")
-es = Elasticsearch(ES_URL)
+es = Elasticsearch(ES_URL, request_timeout=30)
 # ------------------------ OpenAPI server field -----------------------------
 def custom_openapi():
     if app.openapi_schema:
@@ -695,8 +700,17 @@ def search(
         res = es.search(index=index_name, body=body)
     except BadRequestError as exc:
         return JSONResponse(content={"error": f"Could not parse search query: {exc}"}, status_code=400)
+    except (ConnectionTimeout, ESConnectionError) as exc:
+        logging.warning("Search unavailable (%s): %s", type(exc).__name__, query_string)
+        return JSONResponse(
+            content={"error": "Search is temporarily unavailable or timed out. Please retry shortly."},
+            status_code=503,
+            headers={"Retry-After": "30"},
+        )
     except Exception as exc:
+        logging.exception("Search failed: %s", query_string)
         return JSONResponse(content={"error": str(exc)}, status_code=500)
+    
     results = []
     for hit in res["hits"]["hits"]:
         source = hit["_source"].copy()
