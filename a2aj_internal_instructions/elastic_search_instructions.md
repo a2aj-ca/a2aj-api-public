@@ -43,8 +43,9 @@ mkdir -p /home/ubuntu/elasticsearch && cd /home/ubuntu/elasticsearch
 ```yaml
 services:
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.3
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
     container_name: elasticsearch
+    restart: unless-stopped
     network_mode: host
     environment:
       - node.name=elasticsearch
@@ -61,7 +62,7 @@ services:
       - es_data:/usr/share/elasticsearch/data
     mem_limit: 20g
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9200/_cluster/health || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -146,6 +147,20 @@ sudo find /var/lib/docker/volumes/elasticsearch_es_data/_data -type f -exec cat 
 ```
 
 This only works while the index fits in spare RAM. If the index outgrows that, move the data to faster storage or add RAM.
+## 9. Upgrading Elasticsearch
+
+Elastic publishes only exact version tags (no `9.5` or `latest`), so upgrades are manual. Check the release notes for the newest patch of a maintained 9.x minor, then:
+
+```bash
+cd /home/ubuntu/elasticsearch
+# edit docker-compose.yml: change the image tag to the new version
+docker compose pull
+docker compose up -d
+curl -s localhost:9200 | grep number
+sudo find /var/lib/docker/volumes/elasticsearch_es_data/_data -type f -exec cat {} + > /dev/null
+```
+
+Search is down for a minute or two. Upgrades cannot be rolled back in place; the fallback is the old tag on a fresh volume plus a weekly rebuild. Update the version in step 5 afterwards.
 
 ## Gotchas
 
