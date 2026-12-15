@@ -149,4 +149,4 @@ if __name__ == "__main__":
     print(f"Starting MCP server on port {port}")
     print(f"Server will be available at http://localhost:{port}/mcp")
     # Use streamable-http transport for modern HTTP connections
-    mcp.run(transport="http", host="127.0.0.1", port=port)
+    mcp.run(transport="http", host="127.0.0.1", port=port, stateless_http=True)
